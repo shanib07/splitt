@@ -30,9 +30,14 @@ protocol ExpenseRepository {
 }
 
 protocol BudgetRepository {
+    func fetchBudgetSummary(tripID: TripID, session: UserSession) async throws -> TripBudgetSummary
     func realtimeDescriptor(for tripID: TripID) -> RealtimeChannelDescriptor
+    func realtimeDescriptors(for tripID: TripID) -> [RealtimeChannelDescriptor]
 }
 
 protocol SettlementRepository {
+    func fetchSettlementSummary(tripID: TripID, session: UserSession) async throws -> TripSettlementSummary
+    func markSettlementCompleted(_ recommendation: SettlementRecommendation, tripID: TripID, session: UserSession) async throws -> Settlement
     func realtimeDescriptor(for tripID: TripID) -> RealtimeChannelDescriptor
+    func realtimeDescriptors(for tripID: TripID) -> [RealtimeChannelDescriptor]
 }

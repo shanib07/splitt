@@ -8,15 +8,35 @@ struct AuthenticationUseCases {
     }
 
     func signIn(email: String, password: String) async throws -> UserSession {
-        try await repository.signIn(email: email, password: password)
+        try validate(email: email, password: password, isSignUp: false)
+        return try await repository.signIn(email: normalizedEmail(email), password: password)
     }
 
-    func signUp(email: String, password: String) async throws -> UserSession {
-        try await repository.signUp(email: email, password: password)
+    func signUp(email: String, password: String) async throws -> AuthenticationResult {
+        try validate(email: email, password: password, isSignUp: true)
+        return try await repository.signUp(email: normalizedEmail(email), password: password)
     }
 
     func signOut() async throws {
         try await repository.signOut()
+    }
+
+    private func validate(email: String, password: String, isSignUp: Bool) throws {
+        guard normalizedEmail(email).contains("@") else {
+            throw BackendError.validation("Enter a valid email address.")
+        }
+
+        guard !password.isEmpty else {
+            throw BackendError.validation("Enter your password.")
+        }
+
+        if isSignUp, password.count < 6 {
+            throw BackendError.validation("Password must be at least 6 characters.")
+        }
+    }
+
+    private func normalizedEmail(_ email: String) -> String {
+        email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 }
 
@@ -172,6 +192,46 @@ struct ExpenseUseCases {
             tripID: tripID,
             session: session
         ).id
+    }
+}
+
+struct BudgetUseCases {
+    let repository: BudgetRepository
+    let realtimeSubscriptionService: RealtimeSubscriptionService
+
+    func fetchBudgetSummary(tripID: TripID, session: UserSession) async throws -> TripBudgetSummary {
+        try await repository.fetchBudgetSummary(tripID: tripID, session: session)
+    }
+
+    func observeBudgetChanges(tripID: TripID, session: UserSession) -> AsyncStream<Void> {
+        realtimeSubscriptionService.subscribe(
+            to: repository.realtimeDescriptors(for: tripID),
+            accessToken: session.accessToken
+        )
+    }
+}
+
+struct SettlementUseCases {
+    let repository: SettlementRepository
+    let realtimeSubscriptionService: RealtimeSubscriptionService
+
+    func fetchSettlementSummary(tripID: TripID, session: UserSession) async throws -> TripSettlementSummary {
+        try await repository.fetchSettlementSummary(tripID: tripID, session: session)
+    }
+
+    func markSettlementCompleted(
+        _ recommendation: SettlementRecommendation,
+        tripID: TripID,
+        session: UserSession
+    ) async throws -> Settlement {
+        try await repository.markSettlementCompleted(recommendation, tripID: tripID, session: session)
+    }
+
+    func observeSettlementChanges(tripID: TripID, session: UserSession) -> AsyncStream<Void> {
+        realtimeSubscriptionService.subscribe(
+            to: repository.realtimeDescriptors(for: tripID),
+            accessToken: session.accessToken
+        )
     }
 }
 

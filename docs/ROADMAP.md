@@ -88,40 +88,76 @@ Completed:
 
 Goal: make trip budget visible and useful.
 
-Planned work:
+Completed:
 
-- Set shared trip budget
+- Capture budget per person during trip creation and editing
+- Automatically calculate total trip budget from budget per person and active member count
 - Show total spent
 - Show remaining budget
-- Warn when approaching budget limits
-- Break spending down by member and category
+- Show budget utilization percentage
+- Show individual member budget, spent, remaining, and utilization
+- Calculate individual spending from expense split allocations
+- Recompute budgets after expense creation, editing, deletion, split changes, and member changes
+- Refresh budget summaries from Supabase Realtime events through repository/use-case boundaries
+
+Deferred:
+
+- Budget warnings
+- Category budget breakdowns
 
 ## Milestone 6: Settlement Engine
 
 Goal: calculate and present efficient settlements.
 
-Planned work:
+Completed:
 
 - Calculate balances
 - Minimize settlement transactions
 - Mark settlements as completed
 - Show who owes whom
 - Generate settlement summary
+- Refresh settlement summaries from Supabase Realtime events through repository/use-case boundaries
 
-## Milestone 7: Dashboard & Analytics
+## Milestone 7: MVP Test Application
 
-Goal: create a highly visual trip financial overview.
+Goal: expose the existing backend, trip, expense, budget, and settlement foundations through the first complete, installable iPhone application.
+
+Completed:
+
+- Production-style launch and session restore flow
+- Polished email sign-in and sign-up screens
+- Native navigation from authentication to trip list to trip detail
+- Trip list sections for active, upcoming, completed, and archived trips
+- Create trip, join trip, edit trip, archive trip, and delete trip flows using existing trip use cases
+- Trip detail organized into trip information, budget, members, expenses, and settlements
+- Add, edit, and delete expense flows using existing expense use cases
+- Group and personal budget views using existing budget read models
+- You owe, people owe you, recommended settlement, and completed settlement views using existing settlement read models
+- Loading, error, and empty states across the MVP application
+- Subtle native animations for refreshed list/read-model changes
+- iPhone simulator and generic iOS device builds
+
+Explicitly not included:
+
+- Receipt OCR
+- Dashboard analytics
+- Notifications
+- Payment integrations
+- New backend systems
+
+## Milestone 8: Dashboard & Analytics
+
+Goal: create a focused trip financial overview after the core MVP app has been validated.
 
 Planned work:
 
-- Trip dashboard
 - Spending timeline
 - Category breakdown
 - Member contribution view
 - Budget health view
 - End-of-trip financial summary
 
-## Milestone 8: Receipt Scanning
+## Milestone 9: Receipt Scanning
 
 Goal: accelerate expense entry through receipts.
 
@@ -133,7 +169,7 @@ Planned work:
 - Preserve receipt with expense
 - Support manual correction
 
-## Milestone 9: Polish & App Store Preparation
+## Milestone 10: Polish & App Store Preparation
 
 Goal: make the app production-ready.
 

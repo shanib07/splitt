@@ -4,12 +4,24 @@ This document captures planned Trip Wallet capabilities. It is intentionally bro
 
 ## Core Features
 
+### MVP Application
+
+- Launch into a native session-restore state
+- Sign in and sign up with email/password through the authentication repository
+- Navigate from authentication to trip list to trip detail using native SwiftUI navigation
+- Create trips and join trips through modal sheets
+- Edit trips, archive completed trips, and delete owned trips
+- View active, upcoming, completed, and archived trip sections
+- Use trip detail as the primary trip wallet surface with trip information, budget, members, expenses, and settlements visible in one flow
+- Present thoughtful empty, loading, and error states across the MVP
+- Use subtle native animations for refreshed trip, expense, budget, and settlement read models
+
 ### Trip Creation
 
 - Create trips with name, destination, date range, and default currency
 - Archive completed trips
 - Review a financial summary after a trip ends
-- Store an initial budget value for later budget tracking
+- Capture budget per person for live trip budget tracking
 - Generate invite codes for member joins
 
 ### Members
@@ -24,9 +36,14 @@ This document captures planned Trip Wallet capabilities. It is intentionally bro
 
 ### Shared Budget
 
-- Set a shared trip budget
+- Set budget per person
+- Automatically calculate total trip budget from active member count
 - Show total spent and remaining budget
-- Visualize budget burn rate
+- Show budget utilization percentage
+- Show each member's budget, spent amount, remaining amount, and utilization percentage
+- Calculate member spending from expense split allocations, not payer records or settlements
+- Recompute budget summaries when expenses or trip members change
+- Visualize budget progress with lightweight progress bars
 - Warn when a trip is close to or over budget
 
 ### Expenses
@@ -50,10 +67,11 @@ This document captures planned Trip Wallet capabilities. It is intentionally bro
 
 ### Settlements
 
-- Calculate current balances
-- Suggest minimized settlement payments
-- Mark settlements complete
-- Show settlement history
+- Calculate current balances from actual payer records and split allocations
+- Apply completed settlement transfers to reduce outstanding balances
+- Suggest minimized settlement payments through the shared Settlement Engine
+- Mark settlements complete and persist completion state
+- Show total outstanding, settlement recommendations, and completed settlement history
 
 ### Dashboard
 
@@ -108,3 +126,4 @@ This document captures planned Trip Wallet capabilities. It is intentionally bro
 - Payroll or business expense management
 - Social networking
 - Payments as a first-party payment processor
+- Receipt OCR, analytics, notifications, and payment integrations in the MVP test application milestone

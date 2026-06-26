@@ -16,6 +16,14 @@ struct TripsRootView: View {
                 expenseUseCases: ExpenseUseCases(
                     repository: dependencies.expenseRepository,
                     realtimeSubscriptionService: dependencies.realtimeSubscriptionService
+                ),
+                budgetUseCases: BudgetUseCases(
+                    repository: dependencies.budgetRepository,
+                    realtimeSubscriptionService: dependencies.realtimeSubscriptionService
+                ),
+                settlementUseCases: SettlementUseCases(
+                    repository: dependencies.settlementRepository,
+                    realtimeSubscriptionService: dependencies.realtimeSubscriptionService
                 )
             )
         )
@@ -25,13 +33,16 @@ struct TripsRootView: View {
         Group {
             switch viewModel.state {
             case .restoring:
-                ProgressView()
-                    .controlSize(.large)
+                SessionRestoreView()
                     .task {
                         await viewModel.restoreSession()
                     }
             case .signedOut:
                 AuthenticationView(viewModel: viewModel)
+            case .awaitingEmailConfirmation(let email):
+                EmailConfirmationView(email: email) {
+                    viewModel.returnToSignIn(email: email)
+                }
             case .signedIn(let session):
                 TripListView(
                     viewModel: TripListViewModel(
@@ -39,12 +50,14 @@ struct TripsRootView: View {
                         authenticationUseCases: viewModel.authenticationUseCases,
                         tripUseCases: viewModel.tripUseCases,
                         expenseUseCases: viewModel.expenseUseCases,
+                        budgetUseCases: viewModel.budgetUseCases,
+                        settlementUseCases: viewModel.settlementUseCases,
                         onSignedOut: viewModel.markSignedOut
                     )
                 )
             }
         }
-        .tint(.black)
+        .tint(.primary)
     }
 }
 
@@ -53,22 +66,33 @@ final class TripsRootViewModel: ObservableObject {
     enum State {
         case restoring
         case signedOut
+        case awaitingEmailConfirmation(String)
         case signedIn(UserSession)
     }
 
     let authenticationUseCases: AuthenticationUseCases
     let tripUseCases: TripUseCases
     let expenseUseCases: ExpenseUseCases
+    let budgetUseCases: BudgetUseCases
+    let settlementUseCases: SettlementUseCases
     @Published var state: State = .restoring
     @Published var email = ""
     @Published var password = ""
     @Published var errorMessage: String?
     @Published var isWorking = false
 
-    init(authenticationUseCases: AuthenticationUseCases, tripUseCases: TripUseCases, expenseUseCases: ExpenseUseCases) {
+    init(
+        authenticationUseCases: AuthenticationUseCases,
+        tripUseCases: TripUseCases,
+        expenseUseCases: ExpenseUseCases,
+        budgetUseCases: BudgetUseCases,
+        settlementUseCases: SettlementUseCases
+    ) {
         self.authenticationUseCases = authenticationUseCases
         self.tripUseCases = tripUseCases
         self.expenseUseCases = expenseUseCases
+        self.budgetUseCases = budgetUseCases
+        self.settlementUseCases = settlementUseCases
     }
 
     func restoreSession() async {
@@ -89,10 +113,32 @@ final class TripsRootViewModel: ObservableObject {
     }
 
     func signUp() async {
-        await authenticate { try await authenticationUseCases.signUp(email: email, password: password) }
+        errorMessage = nil
+        isWorking = true
+        defer { isWorking = false }
+
+        do {
+            switch try await authenticationUseCases.signUp(email: email, password: password) {
+            case .signedIn(let session):
+                state = .signedIn(session)
+            case .confirmationRequired(let email):
+                let address = email?.nilIfBlank ?? self.email.nilIfBlank ?? "your email"
+                state = .awaitingEmailConfirmation(address)
+                password = ""
+            }
+        } catch {
+            errorMessage = error.tripWalletMessage
+        }
     }
 
     func markSignedOut() {
+        state = .signedOut
+    }
+
+    func returnToSignIn(email: String) {
+        self.email = email == "your email" ? "" : email
+        password = ""
+        errorMessage = nil
         state = .signedOut
     }
 
@@ -110,20 +156,33 @@ final class TripsRootViewModel: ObservableObject {
 }
 
 private struct AuthenticationView: View {
+    enum Mode: String, CaseIterable {
+        case signIn = "Sign In"
+        case signUp = "Sign Up"
+    }
+
     @ObservedObject var viewModel: TripsRootViewModel
+    @State private var mode: Mode = .signIn
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 28) {
+        VStack(alignment: .leading, spacing: 30) {
             Spacer()
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("Trip Wallet")
-                    .font(.system(size: 46, weight: .bold, design: .default))
-                    .tracking(0)
-                Text("Shared travel, clearly held.")
+                    .font(.largeTitle.weight(.bold))
+                Text(mode == .signIn ? "Welcome back to your shared travel wallet." : "Create a calm place for your next trip.")
                     .font(.title3)
                     .foregroundStyle(.secondary)
             }
+
+            Picker("Authentication Mode", selection: $mode) {
+                ForEach(Mode.allCases, id: \.self) { mode in
+                    Text(mode.rawValue).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityLabel("Authentication mode")
 
             VStack(spacing: 14) {
                 TextField("Email", text: $viewModel.email)
@@ -136,22 +195,27 @@ private struct AuthenticationView: View {
             }
 
             if let errorMessage = viewModel.errorMessage {
-                Text(errorMessage)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
+                InlineStatusView(message: errorMessage, systemImage: "exclamationmark.triangle.fill")
             }
 
-            HStack(spacing: 12) {
-                Button("Sign In") {
-                    Task { await viewModel.signIn() }
+            Button {
+                Task {
+                    switch mode {
+                    case .signIn:
+                        await viewModel.signIn()
+                    case .signUp:
+                        await viewModel.signUp()
+                    }
                 }
-                .buttonStyle(PrimaryTripButtonStyle())
-
-                Button("Create Account") {
-                    Task { await viewModel.signUp() }
+            } label: {
+                if viewModel.isWorking {
+                    ProgressView()
+                        .tint(.tripButtonForeground)
+                } else {
+                    Text(mode == .signIn ? "Sign In" : "Create Account")
                 }
-                .buttonStyle(SecondaryTripButtonStyle())
             }
+            .buttonStyle(PrimaryTripButtonStyle())
             .disabled(viewModel.isWorking)
 
             Spacer()
@@ -161,10 +225,63 @@ private struct AuthenticationView: View {
     }
 }
 
+private struct EmailConfirmationView: View {
+    let email: String
+    let returnToSignIn: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 28) {
+            Spacer()
+
+            Image(systemName: "envelope.badge")
+                .font(.system(size: 36, weight: .semibold))
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Confirm Your Email")
+                    .font(.largeTitle.weight(.bold))
+                Text("We created your account and sent a confirmation link to \(email). Confirm it before signing in.")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+            }
+
+            Button("Return to Sign In", action: returnToSignIn)
+                .buttonStyle(PrimaryTripButtonStyle())
+
+            Spacer()
+        }
+        .padding(28)
+        .background(Color.tripBackground)
+    }
+}
+
+private struct SessionRestoreView: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            Spacer()
+            Text("Trip Wallet")
+                .font(.largeTitle.weight(.bold))
+            Text("Restoring your session")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+            ProgressView()
+                .controlSize(.large)
+                .padding(.top, 10)
+                .accessibilityLabel("Restoring session")
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(28)
+        .background(Color.tripBackground)
+    }
+}
+
 private struct TripListView: View {
     @StateObject private var viewModel: TripListViewModel
     @State private var isShowingCreateTrip = false
     @State private var isShowingJoinTrip = false
+    @State private var editingTrip: Trip?
+    @State private var confirmation: TripListConfirmation?
 
     init(viewModel: TripListViewModel) {
         _viewModel = StateObject(wrappedValue: viewModel)
@@ -179,16 +296,13 @@ private struct TripListView: View {
                     if viewModel.isLoading && viewModel.trips.isEmpty {
                         ProgressView()
                             .frame(maxWidth: .infinity, minHeight: 180)
-                    } else if viewModel.visibleTrips.isEmpty {
+                    } else if viewModel.trips.isEmpty {
                         emptyState
                     } else {
-                        tripSection("Active Trips", trips: viewModel.activeTrips)
-                        tripSection("Upcoming Trips", trips: viewModel.upcomingTrips)
-                        tripSection("Completed Trips", trips: viewModel.completedTrips)
-                    }
-
-                    if !viewModel.archivedTrips.isEmpty {
-                        tripSection("Archived", trips: viewModel.archivedTrips)
+                        tripSection("Active Trips", trips: viewModel.activeTrips, emptyMessage: "Trips happening now will appear here.")
+                        tripSection("Upcoming Trips", trips: viewModel.upcomingTrips, emptyMessage: "Future journeys will appear here.")
+                        tripSection("Completed Trips", trips: viewModel.completedTrips, emptyMessage: "Finished trips will appear here.")
+                        tripSection("Archived Trips", trips: viewModel.archivedTrips, emptyMessage: "Archived trips are stored here as read-only records.")
                     }
                 }
                 .padding(24)
@@ -242,6 +356,33 @@ private struct TripListView: View {
                     try await viewModel.joinTrip(inviteCode: code, displayName: displayName)
                 }
             }
+            .sheet(item: $editingTrip) { trip in
+                TripFormView(
+                    title: "Edit Trip",
+                    form: TripFormState(trip: trip),
+                    isReadOnly: trip.status == .archived,
+                    submitTitle: "Save"
+                ) { form in
+                    try await viewModel.updateTrip(trip, input: form.updateInput)
+                }
+            }
+            .confirmationDialog(
+                "Confirm Action",
+                isPresented: .constant(confirmation != nil),
+                titleVisibility: .visible
+            ) {
+                if let confirmation {
+                    Button(confirmation.title, role: confirmation.role) {
+                        Task { await viewModel.perform(confirmation) }
+                        self.confirmation = nil
+                    }
+                    Button("Cancel", role: .cancel) {
+                        self.confirmation = nil
+                    }
+                }
+            } message: {
+                Text(confirmation?.message ?? "")
+            }
             .alert("Trip Wallet", isPresented: .constant(viewModel.errorMessage != nil)) {
                 Button("OK") {
                     viewModel.errorMessage = nil
@@ -255,8 +396,7 @@ private struct TripListView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Trips")
-                .font(.system(size: 48, weight: .bold))
-                .tracking(0)
+                .font(.largeTitle.weight(.bold))
             Text("A clean home for every shared journey.")
                 .font(.title3)
                 .foregroundStyle(.secondary)
@@ -288,12 +428,15 @@ private struct TripListView: View {
     }
 
     @ViewBuilder
-    private func tripSection(_ title: String, trips: [Trip]) -> some View {
-        if !trips.isEmpty {
-            VStack(alignment: .leading, spacing: 14) {
-                Text(title.uppercased())
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+    private func tripSection(_ title: String, trips: [Trip], emptyMessage: String) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title.uppercased())
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            if trips.isEmpty {
+                InlineEmptyState(title: "None", message: emptyMessage, systemImage: "tray")
+            } else {
                 LazyVStack(spacing: 10) {
                     ForEach(trips) { trip in
                         NavigationLink {
@@ -302,6 +445,8 @@ private struct TripListView: View {
                                 session: viewModel.session,
                                 tripUseCases: viewModel.tripUseCases,
                                 expenseUseCases: viewModel.expenseUseCases,
+                                budgetUseCases: viewModel.budgetUseCases,
+                                settlementUseCases: viewModel.settlementUseCases,
                                 onTripsChanged: {
                                     Task { await viewModel.loadTrips() }
                                 }
@@ -310,9 +455,75 @@ private struct TripListView: View {
                             TripRowView(trip: trip)
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            if trip.status != .archived {
+                                Button {
+                                    editingTrip = trip
+                                } label: {
+                                    Label("Edit Trip", systemImage: "square.and.pencil")
+                                }
+                            }
+
+                            if viewModel.canArchive(trip) {
+                                Button {
+                                    confirmation = .archive(trip)
+                                } label: {
+                                    Label("Archive Trip", systemImage: "archivebox")
+                                }
+                            }
+
+                            if viewModel.canDelete(trip) {
+                                Button(role: .destructive) {
+                                    confirmation = .delete(trip)
+                                } label: {
+                                    Label("Delete Trip", systemImage: "trash")
+                                }
+                            }
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+private enum TripListConfirmation: Identifiable {
+    case archive(Trip)
+    case delete(Trip)
+
+    var id: String {
+        switch self {
+        case .archive(let trip):
+            return "archive-\(trip.id.uuidString)"
+        case .delete(let trip):
+            return "delete-\(trip.id.uuidString)"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .archive:
+            return "Archive Trip"
+        case .delete:
+            return "Delete Trip"
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .archive(let trip):
+            return "\(trip.name) will become read-only."
+        case .delete(let trip):
+            return "\(trip.name) and its related records will be permanently deleted."
+        }
+    }
+
+    var role: ButtonRole? {
+        switch self {
+        case .archive:
+            return nil
+        case .delete:
+            return .destructive
         }
     }
 }
@@ -323,6 +534,8 @@ final class TripListViewModel: ObservableObject {
     let authenticationUseCases: AuthenticationUseCases
     let tripUseCases: TripUseCases
     let expenseUseCases: ExpenseUseCases
+    let budgetUseCases: BudgetUseCases
+    let settlementUseCases: SettlementUseCases
     private let onSignedOut: () -> Void
     private var hasStarted = false
     private var observationTask: Task<Void, Never>?
@@ -336,12 +549,16 @@ final class TripListViewModel: ObservableObject {
         authenticationUseCases: AuthenticationUseCases,
         tripUseCases: TripUseCases,
         expenseUseCases: ExpenseUseCases,
+        budgetUseCases: BudgetUseCases,
+        settlementUseCases: SettlementUseCases,
         onSignedOut: @escaping () -> Void
     ) {
         self.session = session
         self.authenticationUseCases = authenticationUseCases
         self.tripUseCases = tripUseCases
         self.expenseUseCases = expenseUseCases
+        self.budgetUseCases = budgetUseCases
+        self.settlementUseCases = settlementUseCases
         self.onSignedOut = onSignedOut
     }
 
@@ -389,7 +606,10 @@ final class TripListViewModel: ObservableObject {
         defer { isLoading = false }
 
         do {
-            trips = try await tripUseCases.listTrips(session: session)
+            let loadedTrips = try await tripUseCases.listTrips(session: session)
+            withAnimation(.snappy) {
+                trips = loadedTrips
+            }
         } catch {
             errorMessage = error.tripWalletMessage
         }
@@ -403,6 +623,36 @@ final class TripListViewModel: ObservableObject {
     func joinTrip(inviteCode: String, displayName: String) async throws {
         _ = try await tripUseCases.joinTrip(inviteCode: inviteCode, displayName: displayName, session: session)
         await loadTrips()
+    }
+
+    func updateTrip(_ trip: Trip, input: UpdateTripInput) async throws {
+        guard trip.status != .archived else {
+            throw BackendError.forbidden("Archived trips are read-only.")
+        }
+        _ = try await tripUseCases.updateTrip(id: trip.id, input: input, session: session)
+        await loadTrips()
+    }
+
+    func canArchive(_ trip: Trip) -> Bool {
+        trip.ownerID == session.userID && trip.status == .completed
+    }
+
+    func canDelete(_ trip: Trip) -> Bool {
+        trip.ownerID == session.userID
+    }
+
+    fileprivate func perform(_ confirmation: TripListConfirmation) async {
+        do {
+            switch confirmation {
+            case .archive(let trip):
+                _ = try await tripUseCases.archiveTrip(id: trip.id, session: session)
+            case .delete(let trip):
+                try await tripUseCases.deleteTrip(id: trip.id, session: session)
+            }
+            await loadTrips()
+        } catch {
+            errorMessage = error.tripWalletMessage
+        }
     }
 
     func signOut() async {
@@ -448,11 +698,11 @@ private struct TripRowView: View {
             .foregroundStyle(.secondary)
         }
         .padding(18)
-        .background(Color.white)
+        .background(Color.tripSurface)
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .overlay {
             RoundedRectangle(cornerRadius: 8)
-                .stroke(Color.black.opacity(0.08), lineWidth: 1)
+                .stroke(Color.tripBorder, lineWidth: 1)
         }
     }
 }
@@ -463,9 +713,14 @@ private struct TripDetailView: View {
     let session: UserSession
     let tripUseCases: TripUseCases
     let expenseUseCases: ExpenseUseCases
+    let budgetUseCases: BudgetUseCases
+    let settlementUseCases: SettlementUseCases
     let onTripsChanged: () -> Void
 
     @State private var inviteCode: String?
+    @State private var isShowingInvite = false
+    @State private var isGeneratingInvite = false
+    @State private var inviteErrorMessage: String?
     @State private var errorMessage: String?
     @State private var isShowingEdit = false
     @State private var confirmation: TripConfirmation?
@@ -475,12 +730,16 @@ private struct TripDetailView: View {
         session: UserSession,
         tripUseCases: TripUseCases,
         expenseUseCases: ExpenseUseCases,
+        budgetUseCases: BudgetUseCases,
+        settlementUseCases: SettlementUseCases,
         onTripsChanged: @escaping () -> Void
     ) {
         _trip = State(initialValue: trip)
         self.session = session
         self.tripUseCases = tripUseCases
         self.expenseUseCases = expenseUseCases
+        self.budgetUseCases = budgetUseCases
+        self.settlementUseCases = settlementUseCases
         self.onTripsChanged = onTripsChanged
     }
 
@@ -500,36 +759,40 @@ private struct TripDetailView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Text(trip.name)
-                        .font(.system(size: 44, weight: .bold))
-                        .tracking(0)
+                        .font(.largeTitle.weight(.bold))
                     Text(trip.destination.nilDash)
                         .font(.title3)
                         .foregroundStyle(.secondary)
                 }
 
+                SectionHeader(title: "Trip Information")
                 detailGrid
 
-                if let inviteCode {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Invite Code")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                        Text(inviteCode)
-                            .font(.title.weight(.bold).monospaced())
-                    }
-                    .padding(18)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                }
+                BudgetSectionView(
+                    trip: trip,
+                    session: session,
+                    budgetUseCases: budgetUseCases
+                )
+                .id(trip.budgetSectionIdentity)
 
                 members
+
                 ExpenseSectionView(
                     trip: trip,
                     session: session,
                     expenseUseCases: expenseUseCases,
                     isReadOnly: isArchived
                 )
+
+                SettlementSectionView(
+                    trip: trip,
+                    session: session,
+                    currentUserID: session.userID,
+                    settlementUseCases: settlementUseCases,
+                    isReadOnly: isArchived
+                )
+                .id(trip.settlementSectionIdentity)
+
             }
             .padding(24)
         }
@@ -539,10 +802,14 @@ private struct TripDetailView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if isOwner && !isArchived {
                     Button {
+                        inviteCode = nil
+                        inviteErrorMessage = nil
+                        isShowingInvite = true
                         Task { await generateInviteCode() }
                     } label: {
                         Image(systemName: "link")
                     }
+                    .disabled(isGeneratingInvite)
                     .accessibilityLabel("Generate Invite Code")
 
                     Button {
@@ -587,6 +854,14 @@ private struct TripDetailView: View {
                 onTripsChanged()
             }
         }
+        .sheet(isPresented: $isShowingInvite) {
+            InviteCodeView(
+                tripName: trip.name,
+                code: inviteCode,
+                isLoading: isGeneratingInvite,
+                errorMessage: inviteErrorMessage
+            )
+        }
         .confirmationDialog(
             "Confirm Action",
             isPresented: .constant(confirmation != nil),
@@ -615,44 +890,50 @@ private struct TripDetailView: View {
             DetailTile(title: "Dates", value: trip.dateRangeText)
             DetailTile(title: "Currency", value: trip.defaultCurrencyCode)
             DetailTile(title: "Members", value: "\(trip.members.count)")
-            DetailTile(title: "Budget", value: trip.budgetText)
+            DetailTile(title: "Per Person", value: trip.budgetText)
         }
     }
 
     private var members: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Members")
-                .font(.title2.weight(.bold))
-            ForEach(trip.members) { member in
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(member.displayName)
-                            .font(.headline)
-                        Text(member.role.rawValue.capitalized)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if isOwner && member.userID != session.userID && !isArchived {
-                        Button(role: .destructive) {
-                            confirmation = .remove(member)
-                        } label: {
-                            Image(systemName: "minus.circle")
+            SectionHeader(title: "Members")
+            if trip.members.filter(\.isActive).isEmpty {
+                InlineEmptyState(title: "No members", message: "Invite travelers to start sharing expenses.", systemImage: "person.2")
+            } else {
+                ForEach(trip.members.filter(\.isActive)) { member in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(member.displayName)
+                                .font(.headline)
+                            Text(member.role.rawValue.capitalized)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
-                        .accessibilityLabel("Remove \(member.displayName)")
+                        Spacer()
+                        if isOwner && member.userID != session.userID && !isArchived {
+                            Button(role: .destructive) {
+                                confirmation = .remove(member)
+                            } label: {
+                                Image(systemName: "minus.circle")
+                            }
+                            .accessibilityLabel("Remove \(member.displayName)")
+                        }
                     }
+                    .padding(.vertical, 8)
+                    Divider()
                 }
-                .padding(.vertical, 8)
-                Divider()
             }
         }
     }
 
     private func generateInviteCode() async {
+        isGeneratingInvite = true
+        defer { isGeneratingInvite = false }
+
         do {
             inviteCode = try await tripUseCases.generateInviteCode(tripID: trip.id, session: session).code
         } catch {
-            errorMessage = error.tripWalletMessage
+            inviteErrorMessage = error.tripWalletMessage
         }
     }
 
@@ -751,6 +1032,62 @@ private enum TripConfirmation: Identifiable {
     }
 }
 
+private struct InviteCodeView: View {
+    @Environment(\.dismiss) private var dismiss
+    let tripName: String
+    let code: String?
+    let isLoading: Bool
+    let errorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Invite Travelers")
+                        .font(.largeTitle.weight(.bold))
+                    Text(tripName)
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                }
+
+                if isLoading {
+                    ProgressView("Creating invite")
+                        .frame(maxWidth: .infinity, minHeight: 150)
+                } else if let errorMessage {
+                    InlineStatusView(message: errorMessage, systemImage: "exclamationmark.triangle.fill")
+                } else if let code {
+                    Text(code)
+                        .font(.system(.largeTitle, design: .monospaced, weight: .bold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 26)
+                        .background(Color.tripSurface)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(Color.tripBorder, lineWidth: 1)
+                        }
+                        .accessibilityLabel("Invite code \(code)")
+
+                    ShareLink(item: "Join \(tripName) in Trip Wallet with invite code \(code)") {
+                        Label("Share Invite", systemImage: "square.and.arrow.up")
+                    }
+                    .buttonStyle(PrimaryTripButtonStyle())
+                }
+
+                Spacer()
+            }
+            .padding(24)
+            .background(Color.tripBackground)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+}
+
 private struct DetailTile: View {
     let title: String
     let value: String
@@ -767,8 +1104,799 @@ private struct DetailTile: View {
         }
         .frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
         .padding(14)
-        .background(Color.white)
+        .background(Color.tripSurface)
         .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+private struct SectionHeader: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.title2.weight(.bold))
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct InlineEmptyState: View {
+    let title: String
+    let message: String
+    let systemImage: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: systemImage)
+                .font(.headline)
+                .frame(width: 34, height: 34)
+                .background(Color.tripMutedSurface)
+                .foregroundStyle(.primary)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title)
+                    .font(.headline)
+                Text(message)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.tripSurface)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(Color.tripBorder, lineWidth: 1)
+        }
+    }
+}
+
+private struct InlineStatusView: View {
+    let message: String
+    let systemImage: String
+    var foreground: Color = .red
+
+    var body: some View {
+        Label(message, systemImage: systemImage)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(foreground)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(foreground.opacity(0.08))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .accessibilityElement(children: .combine)
+    }
+}
+
+private struct BudgetSectionView: View {
+    @StateObject private var viewModel: BudgetSectionViewModel
+
+    init(trip: Trip, session: UserSession, budgetUseCases: BudgetUseCases) {
+        _viewModel = StateObject(
+            wrappedValue: BudgetSectionViewModel(
+                tripID: trip.id,
+                currentUserMemberID: trip.currentUserMember(userID: session.userID)?.id,
+                session: session,
+                budgetUseCases: budgetUseCases
+            )
+        )
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Budget")
+                    .font(.title2.weight(.bold))
+                Spacer()
+                if let summary = viewModel.summary {
+                    Text("\(summary.activeMemberCount) travelers")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if viewModel.isLoading && viewModel.summary == nil {
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: 160)
+            } else if let summary = viewModel.summary {
+                GroupBudgetCard(summary: summary)
+                if let yourBudget = viewModel.yourBudget {
+                    YourBudgetCard(member: yourBudget, currencyCode: summary.currencyCode)
+                }
+                IndividualBudgetList(summary: summary)
+            } else {
+                InlineEmptyState(title: "Budget unavailable", message: "Pull to refresh the trip wallet.", systemImage: "chart.bar")
+            }
+        }
+        .task {
+            await viewModel.start()
+        }
+        .refreshable {
+            await viewModel.load()
+        }
+        .alert("Trip Wallet", isPresented: .constant(viewModel.errorMessage != nil)) {
+            Button("OK") { viewModel.errorMessage = nil }
+        } message: {
+            Text(viewModel.errorMessage ?? "")
+        }
+    }
+}
+
+@MainActor
+private final class BudgetSectionViewModel: ObservableObject {
+    let tripID: TripID
+    let currentUserMemberID: TripMemberID?
+    let session: UserSession
+    let budgetUseCases: BudgetUseCases
+    private var hasStarted = false
+    private var observationTask: Task<Void, Never>?
+
+    @Published var summary: TripBudgetSummary?
+    @Published var isLoading = false
+    @Published var errorMessage: String?
+
+    init(tripID: TripID, currentUserMemberID: TripMemberID?, session: UserSession, budgetUseCases: BudgetUseCases) {
+        self.tripID = tripID
+        self.currentUserMemberID = currentUserMemberID
+        self.session = session
+        self.budgetUseCases = budgetUseCases
+    }
+
+    var yourBudget: MemberBudgetSummary? {
+        guard let currentUserMemberID else {
+            return nil
+        }
+
+        return summary?.members.first { $0.memberID == currentUserMemberID }
+    }
+
+    deinit {
+        observationTask?.cancel()
+    }
+
+    func start() async {
+        guard !hasStarted else {
+            return
+        }
+
+        hasStarted = true
+        await load()
+        observationTask = Task { [weak self] in
+            guard let self else { return }
+            for await _ in budgetUseCases.observeBudgetChanges(tripID: tripID, session: session) {
+                await self.load()
+            }
+        }
+    }
+
+    func load() async {
+        isLoading = true
+        defer { isLoading = false }
+
+        do {
+            let loadedSummary = try await budgetUseCases.fetchBudgetSummary(tripID: tripID, session: session)
+            withAnimation(.snappy) {
+                summary = loadedSummary
+            }
+        } catch {
+            errorMessage = error.tripWalletMessage
+        }
+    }
+}
+
+private struct GroupBudgetCard: View {
+    let summary: TripBudgetSummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("TOTAL BUDGET")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.62))
+                    Text(summary.totalBudget.moneyText(currencyCode: summary.currencyCode))
+                        .font(.largeTitle.weight(.bold))
+                        .foregroundStyle(.white)
+                        .minimumScaleFactor(0.7)
+                        .lineLimit(1)
+                }
+                Spacer()
+                Text(summary.utilization.percentText)
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(.black)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Color.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+            }
+
+            BudgetProgressBar(value: summary.utilization, fill: .white, background: .white.opacity(0.18))
+
+            HStack(spacing: 12) {
+                BudgetMetricTile(
+                    title: "Spent",
+                    value: summary.totalSpent.moneyText(currencyCode: summary.currencyCode),
+                    foreground: .white
+                )
+                BudgetMetricTile(
+                    title: "Remaining",
+                    value: summary.remainingBudget.moneyText(currencyCode: summary.currencyCode),
+                    foreground: summary.remainingBudget < 0 ? .red : .white
+                )
+            }
+
+            Text("Per person \(summary.budgetPerPerson.moneyText(currencyCode: summary.currencyCode))")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.72))
+        }
+        .padding(22)
+        .background(Color.black)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+private struct IndividualBudgetList: View {
+    let summary: TripBudgetSummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Individual Budgets".uppercased())
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            LazyVStack(spacing: 10) {
+                ForEach(summary.members) { member in
+                    MemberBudgetCard(member: member, currencyCode: summary.currencyCode)
+                }
+            }
+        }
+    }
+}
+
+private struct YourBudgetCard: View {
+    let member: MemberBudgetSummary
+    let currencyCode: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("YOUR BUDGET")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(member.remaining.moneyText(currencyCode: currencyCode))
+                        .font(.title.weight(.bold))
+                        .foregroundStyle(member.remaining < 0 ? .red : .primary)
+                        .minimumScaleFactor(0.7)
+                        .lineLimit(1)
+                    Text("remaining")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                VStack(alignment: .trailing, spacing: 6) {
+                    Text(member.spent.moneyText(currencyCode: currencyCode))
+                        .font(.headline.weight(.bold))
+                    Text("spent")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            BudgetProgressBar(value: member.utilization, fill: .primary, background: .primary.opacity(0.12))
+        }
+        .padding(18)
+        .background(Color.tripSurface)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(Color.tripBorder, lineWidth: 1)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Your budget. \(member.remaining.moneyText(currencyCode: currencyCode)) remaining. \(member.spent.moneyText(currencyCode: currencyCode)) spent.")
+    }
+}
+
+private struct MemberBudgetCard: View {
+    let member: MemberBudgetSummary
+    let currencyCode: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(member.displayName)
+                    .font(.headline)
+                Spacer()
+                Text(member.utilization.percentText)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+
+            BudgetProgressBar(value: member.utilization, fill: .primary, background: .primary.opacity(0.12))
+
+            HStack(spacing: 12) {
+                BudgetMetricTile(
+                    title: "Budget",
+                    value: member.budget.moneyText(currencyCode: currencyCode),
+                    foreground: .primary
+                )
+                BudgetMetricTile(
+                    title: "Spent",
+                    value: member.spent.moneyText(currencyCode: currencyCode),
+                    foreground: .primary
+                )
+                BudgetMetricTile(
+                    title: "Left",
+                    value: member.remaining.moneyText(currencyCode: currencyCode),
+                    foreground: member.remaining < 0 ? .red : .primary
+                )
+            }
+        }
+        .padding(16)
+        .background(Color.tripSurface)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(Color.tripBorder, lineWidth: 1)
+        }
+    }
+}
+
+private struct BudgetMetricTile: View {
+    let title: String
+    let value: String
+    let foreground: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title.uppercased())
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(foreground.opacity(0.56))
+            Text(value)
+                .font(.headline.weight(.bold))
+                .foregroundStyle(foreground)
+                .minimumScaleFactor(0.65)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct BudgetProgressBar: View {
+    let value: Decimal
+    let fill: Color
+    let background: Color
+
+    private var clampedProgress: CGFloat {
+        let rawValue = CGFloat(truncating: NSDecimalNumber(decimal: value))
+        return min(max(rawValue, 0), 1)
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(background)
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(fill)
+                    .frame(width: max(6, proxy.size.width * clampedProgress))
+            }
+        }
+        .frame(height: 6)
+    }
+}
+
+private struct SettlementSectionView: View {
+    @StateObject private var viewModel: SettlementSectionViewModel
+
+    init(trip: Trip, session: UserSession, currentUserID: UUID, settlementUseCases: SettlementUseCases, isReadOnly: Bool) {
+        _viewModel = StateObject(
+            wrappedValue: SettlementSectionViewModel(
+                tripID: trip.id,
+                currentUserMemberID: trip.currentUserMember(userID: currentUserID)?.id,
+                session: session,
+                settlementUseCases: settlementUseCases,
+                isReadOnly: isReadOnly
+            )
+        )
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Settlements")
+                    .font(.title2.weight(.bold))
+                Spacer()
+                if let summary = viewModel.summary {
+                    Text(summary.totalOutstanding.moneyText(currencyCode: summary.currencyCode))
+                        .font(.headline.weight(.bold))
+                }
+            }
+
+            if viewModel.isLoading && viewModel.summary == nil {
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: 140)
+            } else if let summary = viewModel.summary {
+                SettlementOutstandingCard(summary: summary)
+                PersonalSettlementList(
+                    title: "You Owe",
+                    recommendations: viewModel.youOwe,
+                    emptyTitle: "You owe nothing",
+                    emptyMessage: "Your side is clear for now."
+                )
+                PersonalSettlementList(
+                    title: "People Owe You",
+                    recommendations: viewModel.owedToYou,
+                    emptyTitle: "Nothing owed to you",
+                    emptyMessage: "Incoming settlements will appear here."
+                )
+                SettlementRecommendationList(
+                    summary: summary,
+                    isReadOnly: viewModel.isReadOnly,
+                    isWorking: viewModel.isWorking,
+                    onComplete: { recommendation in
+                        Task { await viewModel.markCompleted(recommendation) }
+                    }
+                )
+                CompletedSettlementList(summary: summary)
+            } else {
+                SettlementEmptyState(title: "Settlements unavailable", message: "Pull to refresh the trip wallet.")
+            }
+        }
+        .task {
+            await viewModel.start()
+        }
+        .refreshable {
+            await viewModel.load()
+        }
+        .alert("Trip Wallet", isPresented: .constant(viewModel.errorMessage != nil)) {
+            Button("OK") { viewModel.errorMessage = nil }
+        } message: {
+            Text(viewModel.errorMessage ?? "")
+        }
+    }
+}
+
+@MainActor
+private final class SettlementSectionViewModel: ObservableObject {
+    let tripID: TripID
+    let currentUserMemberID: TripMemberID?
+    let session: UserSession
+    let settlementUseCases: SettlementUseCases
+    let isReadOnly: Bool
+    private var hasStarted = false
+    private var observationTask: Task<Void, Never>?
+
+    @Published var summary: TripSettlementSummary?
+    @Published var isLoading = false
+    @Published var isWorking = false
+    @Published var errorMessage: String?
+
+    init(tripID: TripID, currentUserMemberID: TripMemberID?, session: UserSession, settlementUseCases: SettlementUseCases, isReadOnly: Bool) {
+        self.tripID = tripID
+        self.currentUserMemberID = currentUserMemberID
+        self.session = session
+        self.settlementUseCases = settlementUseCases
+        self.isReadOnly = isReadOnly
+    }
+
+    var youOwe: [SettlementRecommendation] {
+        guard let currentUserMemberID else {
+            return []
+        }
+
+        return summary?.recommendations.filter { $0.fromMemberID == currentUserMemberID } ?? []
+    }
+
+    var owedToYou: [SettlementRecommendation] {
+        guard let currentUserMemberID else {
+            return []
+        }
+
+        return summary?.recommendations.filter { $0.toMemberID == currentUserMemberID } ?? []
+    }
+
+    deinit {
+        observationTask?.cancel()
+    }
+
+    func start() async {
+        guard !hasStarted else {
+            return
+        }
+
+        hasStarted = true
+        await load()
+        observationTask = Task { [weak self] in
+            guard let self else { return }
+            for await _ in settlementUseCases.observeSettlementChanges(tripID: tripID, session: session) {
+                await self.load()
+            }
+        }
+    }
+
+    func load() async {
+        isLoading = true
+        defer { isLoading = false }
+
+        do {
+            let loadedSummary = try await settlementUseCases.fetchSettlementSummary(tripID: tripID, session: session)
+            withAnimation(.snappy) {
+                summary = loadedSummary
+            }
+        } catch {
+            errorMessage = error.tripWalletMessage
+        }
+    }
+
+    func markCompleted(_ recommendation: SettlementRecommendation) async {
+        guard !isReadOnly else {
+            return
+        }
+
+        isWorking = true
+        defer { isWorking = false }
+
+        do {
+            _ = try await settlementUseCases.markSettlementCompleted(recommendation, tripID: tripID, session: session)
+            await load()
+        } catch {
+            errorMessage = error.tripWalletMessage
+        }
+    }
+}
+
+private struct SettlementOutstandingCard: View {
+    let summary: TripSettlementSummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("TOTAL OUTSTANDING")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.62))
+            Text(summary.totalOutstanding.moneyText(currencyCode: summary.currencyCode))
+                .font(.largeTitle.weight(.bold))
+                .foregroundStyle(.white)
+                .minimumScaleFactor(0.7)
+                .lineLimit(1)
+
+            LazyVStack(spacing: 8) {
+                ForEach(summary.balances) { balance in
+                    HStack {
+                        Text(balance.displayName)
+                            .font(.subheadline.weight(.semibold))
+                        Spacer()
+                        Text(balance.amount.moneyText(currencyCode: summary.currencyCode))
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(balance.amount < 0 ? .red.opacity(0.9) : .white)
+                    }
+                    .foregroundStyle(.white)
+                }
+            }
+        }
+        .padding(22)
+        .background(Color.black)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+private struct PersonalSettlementList: View {
+    let title: String
+    let recommendations: [SettlementRecommendation]
+    let emptyTitle: String
+    let emptyMessage: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title.uppercased())
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            if recommendations.isEmpty {
+                SettlementEmptyState(title: emptyTitle, message: emptyMessage)
+            } else {
+                LazyVStack(spacing: 10) {
+                    ForEach(recommendations) { recommendation in
+                        PersonalSettlementCard(recommendation: recommendation)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct PersonalSettlementCard: View {
+    let recommendation: SettlementRecommendation
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            Image(systemName: "arrow.left.arrow.right")
+                .font(.headline)
+                .frame(width: 34, height: 34)
+                .background(Color.tripMutedSurface)
+                .foregroundStyle(.primary)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("\(recommendation.fromDisplayName) to \(recommendation.toDisplayName)")
+                    .font(.headline)
+                    .lineLimit(2)
+                Text(recommendation.amount.moneyText(currencyCode: recommendation.currencyCode))
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+        }
+        .padding(16)
+        .background(Color.tripSurface)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(Color.tripBorder, lineWidth: 1)
+        }
+    }
+}
+
+private struct SettlementRecommendationList: View {
+    let summary: TripSettlementSummary
+    let isReadOnly: Bool
+    let isWorking: Bool
+    let onComplete: (SettlementRecommendation) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Recommendations".uppercased())
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            if summary.recommendations.isEmpty {
+                SettlementEmptyState(title: "All settled", message: "No pending payments are needed.")
+            } else {
+                LazyVStack(spacing: 10) {
+                    ForEach(summary.recommendations) { recommendation in
+                        SettlementRecommendationCard(
+                            recommendation: recommendation,
+                            isReadOnly: isReadOnly,
+                            isWorking: isWorking,
+                            onComplete: onComplete
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct SettlementRecommendationCard: View {
+    let recommendation: SettlementRecommendation
+    let isReadOnly: Bool
+    let isWorking: Bool
+    let onComplete: (SettlementRecommendation) -> Void
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            Image(systemName: "arrow.right")
+                .font(.headline)
+                .frame(width: 34, height: 34)
+                .background(Color.black)
+                .foregroundStyle(.white)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("\(recommendation.fromDisplayName) pays \(recommendation.toDisplayName)")
+                    .font(.headline)
+                    .lineLimit(2)
+                Text(recommendation.amount.moneyText(currencyCode: recommendation.currencyCode))
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            if !isReadOnly {
+                Button {
+                    onComplete(recommendation)
+                } label: {
+                    Image(systemName: "checkmark")
+                        .font(.headline)
+                        .frame(width: 34, height: 34)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.primary)
+                .disabled(isWorking)
+                .accessibilityLabel("Mark settlement completed")
+            }
+        }
+        .padding(16)
+        .background(Color.tripSurface)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(Color.tripBorder, lineWidth: 1)
+        }
+    }
+}
+
+private struct CompletedSettlementList: View {
+    let summary: TripSettlementSummary
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Completed".uppercased())
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            if summary.completedSettlements.isEmpty {
+                SettlementEmptyState(title: "No completed settlements", message: "Completed payments will appear here.")
+            } else {
+                LazyVStack(spacing: 10) {
+                    ForEach(summary.completedSettlements) { settlement in
+                        CompletedSettlementCard(
+                            settlement: settlement,
+                            summary: summary
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct CompletedSettlementCard: View {
+    let settlement: Settlement
+    let summary: TripSettlementSummary
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.headline)
+                .frame(width: 34, height: 34)
+                .background(Color.tripMutedSurface)
+                .foregroundStyle(.primary)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("\(summary.name(for: settlement.fromMemberID)) paid \(summary.name(for: settlement.toMemberID))")
+                    .font(.headline)
+                    .lineLimit(2)
+                Text((settlement.completedAt ?? settlement.updatedAt).formatted(date: .abbreviated, time: .omitted))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            Text(settlement.amount.moneyText(currencyCode: settlement.currencyCode))
+                .font(.headline.weight(.bold))
+        }
+        .padding(16)
+        .background(Color.tripSurface)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(Color.tripBorder, lineWidth: 1)
+        }
+    }
+}
+
+private struct SettlementEmptyState: View {
+    let title: String
+    let message: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.headline)
+            Text(message)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 22)
     }
 }
 
@@ -802,7 +1930,7 @@ private struct ExpenseSectionView: View {
                             .font(.headline)
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(.black)
+                    .tint(.primary)
                     .accessibilityLabel("Add Expense")
                 }
             }
@@ -811,14 +1939,11 @@ private struct ExpenseSectionView: View {
                 ProgressView()
                     .frame(maxWidth: .infinity, minHeight: 120)
             } else if viewModel.expenses.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("No expenses yet")
-                        .font(.headline)
-                    Text("Add the first shared cost for this trip.")
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 30)
+                InlineEmptyState(
+                    title: "No expenses yet",
+                    message: viewModel.isReadOnly ? "This archived trip has no expenses." : "Add the first shared cost for this trip.",
+                    systemImage: "receipt"
+                )
             } else {
                 expenseGroup("Today", expenses: viewModel.todayExpenses)
                 expenseGroup("Yesterday", expenses: viewModel.yesterdayExpenses)
@@ -952,8 +2077,11 @@ private final class ExpenseSectionViewModel: ObservableObject {
         do {
             async let loadedExpenses = expenseUseCases.listExpenses(tripID: trip.id, session: session)
             async let loadedCategories = expenseUseCases.listCategories(tripID: trip.id, session: session)
-            expenses = try await loadedExpenses
+            let refreshedExpenses = try await loadedExpenses
             categories = try await loadedCategories
+            withAnimation(.snappy) {
+                expenses = refreshedExpenses
+            }
         } catch {
             errorMessage = error.tripWalletMessage
         }
@@ -1027,11 +2155,11 @@ private struct ExpenseCardView: View {
             }
         }
         .padding(16)
-        .background(Color.white)
+        .background(Color.tripSurface)
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .overlay {
             RoundedRectangle(cornerRadius: 8)
-                .stroke(Color.black.opacity(0.08), lineWidth: 1)
+                .stroke(Color.tripBorder, lineWidth: 1)
         }
     }
 }
@@ -1057,8 +2185,7 @@ private struct ExpenseFormView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(title)
-                            .font(.system(size: 42, weight: .bold))
-                            .tracking(0)
+                            .font(.largeTitle.weight(.bold))
                         Text(form.currencyCode.uppercased())
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
@@ -1112,7 +2239,7 @@ private struct ExpenseFormView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This permanently deletes the expense, its payer records, splits, and receipt placeholder.")
+                Text("This permanently deletes the expense, its payer records, splits, and receipt reference.")
             }
         }
     }
@@ -1198,20 +2325,20 @@ private struct ExpenseFormView: View {
                 Text("Receipt")
                     .font(.title3.weight(.bold))
                 HStack(spacing: 12) {
-                    Button(form.hasReceiptPlaceholder ? "View Placeholder" : "Attach Image") {
+                    Button(form.hasReceiptPlaceholder ? "Receipt Added" : "Add Receipt Note") {
                         form.hasReceiptPlaceholder = true
                     }
                     .buttonStyle(SecondaryTripButtonStyle())
 
                     if form.hasReceiptPlaceholder {
-                        Button("Delete Placeholder", role: .destructive) {
+                        Button("Remove", role: .destructive) {
                             form.hasReceiptPlaceholder = false
                         }
                         .buttonStyle(SecondaryTripButtonStyle())
                     }
                 }
                 if form.hasReceiptPlaceholder {
-                    Text("Receipt image placeholder attached. OCR and parsing are not active.")
+                    Text("Receipt reference saved with this expense.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -1398,39 +2525,61 @@ private struct TripFormView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField("Trip Name", text: $form.name)
-                    TextField("Destination", text: $form.destination)
-                    TextField("Currency", text: $form.currencyCode)
-                        .textInputAutocapitalization(.characters)
-                    DatePicker("Start Date", selection: $form.startsOn, displayedComponents: .date)
-                    DatePicker("End Date", selection: $form.endsOn, displayedComponents: .date)
-                    TextField("Initial Budget", text: $form.initialBudget)
-                        .keyboardType(.decimalPad)
-                }
-
-                if let errorMessage {
-                    Section {
-                        Text(errorMessage)
-                            .foregroundStyle(.red)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(title)
+                            .font(.largeTitle.weight(.bold))
+                        Text("Trip details")
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
                     }
+                    .padding(.top, 20)
+
+                    VStack(alignment: .leading, spacing: 14) {
+                        TextField("Trip Name", text: $form.name)
+                            .tripTextField()
+                        TextField("Destination", text: $form.destination)
+                            .tripTextField()
+                        TextField("Currency", text: $form.currencyCode)
+                            .textInputAutocapitalization(.characters)
+                            .tripTextField()
+                        DatePicker("Start Date", selection: $form.startsOn, displayedComponents: .date)
+                            .font(.headline)
+                        DatePicker("End Date", selection: $form.endsOn, displayedComponents: .date)
+                            .font(.headline)
+                        TextField("Budget Per Person", text: $form.initialBudget)
+                            .keyboardType(.decimalPad)
+                            .tripTextField()
+                    }
+
+                    if let errorMessage {
+                        InlineStatusView(message: errorMessage, systemImage: "exclamationmark.triangle.fill")
+                    }
+
+                    Button {
+                        Task { await submit() }
+                    } label: {
+                        if isWorking {
+                            ProgressView()
+                                .tint(.tripButtonForeground)
+                        } else {
+                            Text(submitTitle)
+                        }
+                    }
+                    .buttonStyle(PrimaryTripButtonStyle())
+                    .disabled(isReadOnly || isWorking)
                 }
+                .padding(24)
             }
+            .background(Color.tripBackground)
             .disabled(isReadOnly || isWorking)
-            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") {
                         dismiss()
                     }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(submitTitle) {
-                        Task { await submit() }
-                    }
-                    .disabled(isReadOnly || isWorking)
                 }
             }
         }
@@ -1461,31 +2610,49 @@ private struct JoinTripView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    TextField("Invite Code", text: $inviteCode)
-                        .textInputAutocapitalization(.characters)
-                    TextField("Display Name", text: $displayName)
-                }
-
-                if let errorMessage {
-                    Section {
-                        Text(errorMessage)
-                            .foregroundStyle(.red)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Join Trip")
+                            .font(.largeTitle.weight(.bold))
+                        Text("Enter the invite code from a trip member.")
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
                     }
+                    .padding(.top, 20)
+
+                    VStack(spacing: 14) {
+                        TextField("Invite Code", text: $inviteCode)
+                            .textInputAutocapitalization(.characters)
+                            .tripTextField()
+                        TextField("Display Name", text: $displayName)
+                            .tripTextField()
+                    }
+
+                    if let errorMessage {
+                        InlineStatusView(message: errorMessage, systemImage: "exclamationmark.triangle.fill")
+                    }
+
+                    Button {
+                        Task { await join() }
+                    } label: {
+                        if isWorking {
+                            ProgressView()
+                                .tint(.tripButtonForeground)
+                        } else {
+                            Text("Join Trip")
+                        }
+                    }
+                    .buttonStyle(PrimaryTripButtonStyle())
+                    .disabled(isWorking)
                 }
+                .padding(24)
             }
-            .navigationTitle("Join Trip")
+            .background(Color.tripBackground)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Join") {
-                        Task { await join() }
-                    }
-                    .disabled(isWorking)
                 }
             }
         }
@@ -1568,7 +2735,7 @@ private struct TripFormState {
             throw BackendError.validation("End date cannot be before start date.")
         }
         if !initialBudget.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, decimalBudget == nil {
-            throw BackendError.validation("Initial budget must be a number.")
+            throw BackendError.validation("Budget per person must be a number.")
         }
     }
 }
@@ -1579,8 +2746,8 @@ private struct PrimaryTripButtonStyle: ButtonStyle {
             .font(.headline)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
-            .background(configuration.isPressed ? Color.black.opacity(0.78) : Color.black)
-            .foregroundStyle(.white)
+            .background(configuration.isPressed ? Color.tripButtonBackground.opacity(0.72) : Color.tripButtonBackground)
+            .foregroundStyle(Color.tripButtonForeground)
             .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 }
@@ -1591,12 +2758,12 @@ private struct SecondaryTripButtonStyle: ButtonStyle {
             .font(.headline)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
-            .background(configuration.isPressed ? Color.black.opacity(0.08) : Color.white)
-            .foregroundStyle(.black)
+            .background(configuration.isPressed ? Color.tripMutedSurface : Color.tripSurface)
+            .foregroundStyle(.primary)
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .overlay {
                 RoundedRectangle(cornerRadius: 8)
-                    .stroke(Color.black.opacity(0.12), lineWidth: 1)
+                    .stroke(Color.tripBorder, lineWidth: 1)
             }
     }
 }
@@ -1604,17 +2771,30 @@ private struct SecondaryTripButtonStyle: ButtonStyle {
 private extension View {
     func tripTextField() -> some View {
         padding(14)
-            .background(Color.white)
+            .background(Color.tripSurface)
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .overlay {
                 RoundedRectangle(cornerRadius: 8)
-                    .stroke(Color.black.opacity(0.10), lineWidth: 1)
+                    .stroke(Color.tripBorder, lineWidth: 1)
             }
     }
 }
 
 private extension Color {
-    static let tripBackground = Color(red: 0.96, green: 0.955, blue: 0.94)
+    static let tripBackground = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(white: 0.035, alpha: 1)
+            : UIColor(white: 0.965, alpha: 1)
+    })
+    static let tripSurface = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(white: 0.11, alpha: 1)
+            : UIColor(white: 1, alpha: 1)
+    })
+    static let tripMutedSurface = Color(uiColor: .tertiarySystemFill)
+    static let tripBorder = Color(uiColor: .separator)
+    static let tripButtonBackground = Color(uiColor: .label)
+    static let tripButtonForeground = Color(uiColor: .systemBackground)
 }
 
 private extension Trip {
@@ -1638,6 +2818,15 @@ private extension Trip {
 
         return "\(defaultCurrencyCode) \(NSDecimalNumber(decimal: initialBudget).stringValue)"
     }
+
+    var budgetSectionIdentity: String {
+        let budget = initialBudget.map { NSDecimalNumber(decimal: $0).stringValue } ?? "none"
+        return "\(id.uuidString)-\(members.count)-\(budget)-\(updatedAt.timeIntervalSince1970)"
+    }
+
+    var settlementSectionIdentity: String {
+        "\(id.uuidString)-\(members.count)-\(updatedAt.timeIntervalSince1970)"
+    }
 }
 
 private extension Expense {
@@ -1653,6 +2842,12 @@ private extension Expense {
         let memberID = payers.first?.memberID ?? paidByMemberID
         let name = trip.members.first { $0.id == memberID }?.displayName ?? "Member"
         return "Paid by \(name)"
+    }
+}
+
+private extension TripSettlementSummary {
+    func name(for memberID: TripMemberID) -> String {
+        balances.first { $0.memberID == memberID }?.displayName ?? "Member"
     }
 }
 
@@ -1703,6 +2898,22 @@ private extension Decimal {
     var amountText: String {
         NSDecimalNumber(decimal: self).stringValue
     }
+
+    var percentText: String {
+        let percent = (self * 100).rounded(scale: 0)
+        return "\(NSDecimalNumber(decimal: percent).stringValue)% Used"
+    }
+
+    func moneyText(currencyCode: String) -> String {
+        "\(currencyCode) \(amountText)"
+    }
+
+    private func rounded(scale: Int) -> Decimal {
+        var input = self
+        var output = Decimal()
+        NSDecimalRound(&output, &input, scale, .plain)
+        return output
+    }
 }
 
 private extension Optional where Wrapped == String {
@@ -1735,6 +2946,8 @@ private extension Error {
                 return "Your session has expired. Sign in again."
             case .notImplemented(let feature):
                 return "\(feature) is not implemented."
+            case .validation(let message) where message.localizedCaseInsensitiveContains("invalid login credentials"):
+                return "Email or password is incorrect. If you just created this account, confirm your email before signing in."
             case .validation(let message), .forbidden(let message):
                 return message
             }

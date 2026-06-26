@@ -28,6 +28,7 @@ Responsibilities:
 - Repository protocols such as `AuthenticationRepository`, `TripRepository`, `ExpenseRepository`, `BudgetRepository`, and `SettlementRepository`
 - Service protocols such as realtime subscriptions and receipt image storage
 - Business rules once feature work begins
+- Reusable financial engines such as `BudgetEngine` and `SettlementEngine`
 
 Domain must not import SwiftUI, UIKit, SwiftData, Core Data, Supabase infrastructure, networking clients, or platform services.
 
@@ -42,6 +43,8 @@ Responsibilities:
 - Transaction boundaries
 - Sync coordination when offline support is implemented
 - Expense split validation and allocation before persistence
+- Budget read-model orchestration through `BudgetUseCases`
+- Settlement read-model orchestration and completion actions through `SettlementUseCases`
 
 Application depends on Domain. It should not depend on SwiftUI or concrete Supabase implementations.
 
@@ -57,6 +60,8 @@ Responsibilities:
 - Supabase Realtime channel preparation
 - Supabase Storage access
 - Concrete repository implementations
+- Budget repository composition over trip and expense repositories
+- Settlement repository composition over trip and expense repositories before delegating to `SettlementEngine`
 - Future local cache and sync adapters
 
 Infrastructure depends on Domain and Application contracts.
@@ -72,8 +77,21 @@ Responsibilities:
 - View-specific formatting
 - Navigation composition
 - Design system components
+- MVP application surfaces for authentication, trip list, trip detail, trip forms, expense forms, budget read models, and settlement read models
 
 UI depends on Application use cases and Domain read models. Avoid massive view models.
+
+The Milestone 7 MVP app keeps the same dependency direction:
+
+```text
+SwiftUI screen
+  -> small presentation object
+  -> use case
+  -> repository protocol
+  -> Supabase-backed infrastructure
+```
+
+Realtime events are still handled as refresh triggers. SwiftUI does not calculate budgets or settlements and does not mutate backend records directly.
 
 ## Dependency Rules
 
@@ -155,6 +173,81 @@ Supabase Realtime is prepared for:
 The Trips feature opens a Supabase Realtime websocket for `trips`, `trip_members`, and `budgets`. Realtime events do not mutate UI state directly; they trigger a refresh through `TripRepository`, keeping repositories as the source of backend reads.
 
 The expense feature opens realtime descriptors for `expenses`, `expense_splits`, `expense_payers`, `receipt_images`, and `categories`. Events trigger `ExpenseRepository` refreshes instead of direct UI mutation.
+
+The budget feature opens realtime descriptors for the trip row, active member changes, the budget row, expenses, expense splits, and expense payers. Events trigger a fresh budget summary load through `BudgetUseCases`; SwiftUI never mutates or recalculates budget state directly.
+
+The settlement feature opens realtime descriptors for the trip row, active member changes, expenses, expense splits, expense payers, and settlements. Events trigger a fresh settlement summary load through `SettlementUseCases`; SwiftUI never mutates or recalculates settlement state directly.
+
+## Budget Engine
+
+Budget tracking is implemented as a reusable domain calculation layer, not as view logic.
+
+Flow:
+
+```text
+SwiftUI
+  -> BudgetUseCases
+  -> BudgetRepository
+  -> TripRepository + ExpenseRepository
+  -> BudgetEngine
+  -> TripBudgetSummary
+```
+
+`budgets.amount` is treated as budget per person. `BudgetEngine` calculates:
+
+- Total trip budget from budget per person multiplied by active member count
+- Optional custom total budget override for future use
+- Total spent from expense split allocation amounts
+- Remaining group budget
+- Group utilization percentage
+- Each active member's spent, remaining, and utilization values
+
+Budget consumption is based on `expense_splits.amount`, not `expense_payers` and not settlements. This means budgets represent consumed travel value, while future settlement logic can independently represent who owes whom.
+
+## Settlement Engine
+
+Settlement calculation is implemented as a reusable domain engine, not as view logic.
+
+Flow:
+
+```text
+SwiftUI
+  -> SettlementUseCases
+  -> SettlementRepository
+  -> SettlementEngine
+  -> ExpenseRepository
+  -> Supabase
+```
+
+The live `SupabaseSettlementRepository` composes reads from `TripRepository`, `ExpenseRepository`, and the existing `settlements` table before invoking `SettlementEngine`.
+
+`SettlementEngine` calculates:
+
+- Member balances from actual payments in `expense_payers.amount`
+- Member obligations from persisted `expense_splits.amount`
+- Completed settlement transfer effects from `settlements`
+- Net creditor and debtor positions
+- Pending settlement recommendations
+
+Balance formula:
+
+```text
+memberBalance = totalPaidByMember - totalAllocatedToMember + completedPaymentsSent - completedPaymentsReceived
+```
+
+Positive balances are creditors. Negative balances are debtors.
+
+Optimization uses a debtor/creditor netting pass:
+
+1. Sort debtors by absolute owed amount.
+2. Sort creditors by receivable amount.
+3. Match the largest debtor with the largest creditor.
+4. Emit a payment for the smaller remaining amount.
+5. Advance whichever side reaches zero and continue until all balances are settled.
+
+This produces the smallest practical number of payments for the computed net positions, without involving payment gateway integration.
+
+Dashboard and analytics features must consume `SettlementEngine` outputs instead of duplicating balance or settlement calculations.
 
 ## Storage
 

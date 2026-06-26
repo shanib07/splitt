@@ -67,15 +67,42 @@ struct SupabaseHTTPClient {
             }
 
             return try JSONDecoder.supabase.decode(Response.self, from: data)
-        case 401, 403:
-            throw BackendError.unauthorized
         default:
+            if let errorMessage = SupabaseErrorResponse.message(from: data) {
+                throw BackendError.validation(errorMessage)
+            }
+
+            if httpResponse.statusCode == 401 || httpResponse.statusCode == 403 {
+                throw BackendError.unauthorized
+            }
+
             throw BackendError.invalidResponse
         }
     }
 }
 
 struct EmptySupabaseResponse: Decodable {}
+
+private struct SupabaseErrorResponse: Decodable {
+    let msg: String?
+    let message: String?
+    let error: String?
+    let errorDescription: String?
+
+    static func message(from data: Data) -> String? {
+        guard
+            !data.isEmpty,
+            let response = try? JSONDecoder.supabase.decode(SupabaseErrorResponse.self, from: data)
+        else {
+            return nil
+        }
+
+        return response.message?.nilIfBlank
+            ?? response.msg?.nilIfBlank
+            ?? response.errorDescription?.nilIfBlank
+            ?? response.error?.nilIfBlank
+    }
+}
 
 private struct EmptyRequest: Encodable {}
 
@@ -146,4 +173,11 @@ private extension DateFormatter {
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter
     }()
+}
+
+private extension String {
+    var nilIfBlank: String? {
+        let value = trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
+    }
 }

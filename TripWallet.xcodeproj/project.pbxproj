@@ -115,6 +115,14 @@
 			path = "Preview Content";
 			sourceTree = "<group>";
 		};
+		1A2B3C4D5E6F700000000030 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				1A2B3C4D5E6F700000000002 /* TripWallet.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
 		1A2B3C4D5E6F700000000032 /* Configuration */ = {
 			isa = PBXGroup;
 			children = (
@@ -220,14 +228,6 @@
 				1A2B3C4D5E6F70000000005A /* TripsView.swift */,
 			);
 			path = Features;
-			sourceTree = "<group>";
-		};
-		1A2B3C4D5E6F700000000030 /* Products */ = {
-			isa = PBXGroup;
-			children = (
-				1A2B3C4D5E6F700000000002 /* TripWallet.app */,
-			);
-			name = Products;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -449,7 +449,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"TripWallet/Resources/Preview Content\"";
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 89K5TJL3SC;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = TripWallet/App/Info.plist;
@@ -479,7 +479,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"TripWallet/Resources/Preview Content\"";
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 89K5TJL3SC;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = TripWallet/App/Info.plist;

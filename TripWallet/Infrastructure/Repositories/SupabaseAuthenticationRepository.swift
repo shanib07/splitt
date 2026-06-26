@@ -21,15 +21,20 @@ final class SupabaseAuthenticationRepository: AuthenticationRepository {
         return session
     }
 
-    func signUp(email: String, password: String) async throws -> UserSession {
+    func signUp(email: String, password: String) async throws -> AuthenticationResult {
         let response: AuthResponse = try await httpClient.send(
             path: "auth/v1/signup",
             method: "POST",
             body: EmailPasswordRequest(email: email, password: password)
         )
-        let session = try response.toUserSession()
-        try sessionStore.saveSession(session)
-        return session
+
+        switch try response.toAuthenticationResult(fallbackEmail: email) {
+        case .signedIn(let session):
+            try sessionStore.saveSession(session)
+            return .signedIn(session)
+        case .confirmationRequired(let email):
+            return .confirmationRequired(email: email)
+        }
     }
 
     func signIn(email: String, password: String) async throws -> UserSession {
@@ -102,8 +107,40 @@ private struct AuthResponse: Decodable {
     let refreshToken: String?
     let expiresIn: TimeInterval?
     let user: SupabaseAuthUser?
+    let session: SupabaseAuthSession?
+    let id: String?
+    let email: String?
+
+    func toAuthenticationResult(fallbackEmail: String?) throws -> AuthenticationResult {
+        if let session = try makeUserSession() {
+            return .signedIn(session)
+        }
+
+        if let responseUser {
+            return .confirmationRequired(email: responseUser.email ?? fallbackEmail)
+        }
+
+        throw BackendError.invalidResponse
+    }
 
     func toUserSession() throws -> UserSession {
+        guard let session = try makeUserSession() else {
+            throw BackendError.invalidResponse
+        }
+
+        return session
+    }
+
+    private func makeUserSession() throws -> UserSession? {
+        let accessToken = accessToken ?? session?.accessToken
+        let refreshToken = refreshToken ?? session?.refreshToken
+        let expiresIn = expiresIn ?? session?.expiresIn
+        let user = responseUser
+
+        guard accessToken != nil || refreshToken != nil || expiresIn != nil else {
+            return nil
+        }
+
         guard
             let accessToken,
             let refreshToken,
@@ -122,6 +159,25 @@ private struct AuthResponse: Decodable {
             email: user.email
         )
     }
+
+    private var responseUser: SupabaseAuthUser? {
+        if let user = user ?? session?.user {
+            return user
+        }
+
+        guard let id else {
+            return nil
+        }
+
+        return SupabaseAuthUser(id: id, email: email)
+    }
+}
+
+private struct SupabaseAuthSession: Decodable {
+    let accessToken: String?
+    let refreshToken: String?
+    let expiresIn: TimeInterval?
+    let user: SupabaseAuthUser?
 }
 
 private struct SupabaseAuthUser: Decodable {

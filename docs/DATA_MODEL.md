@@ -166,24 +166,85 @@ Initial backend fields:
 
 Statuses:
 
-- Suggested
+- Pending in the app domain, stored as `suggested` in the current database enum for compatibility
 - Completed
-- Dismissed
+
+Settlement read models are computed by `SettlementEngine`, not by SwiftUI.
+
+`TripSettlementSummary` contains:
+
+- `totalOutstanding`
+- `balances`
+- `recommendations`
+- `completedSettlements`
+
+`MemberBalance` contains:
+
+- `memberId`
+- `displayName`
+- `amount`
+
+Positive balance amounts mean the member should receive money. Negative balance amounts mean the member owes money.
+
+`SettlementRecommendation` contains:
+
+- `fromMemberId`
+- `fromDisplayName`
+- `toMemberId`
+- `toDisplayName`
+- `amount`
+- `currencyCode`
+- `status`
+
+Completed settlement rows are applied back into balances as transfers from debtor to creditor, so marking a settlement complete reduces future outstanding recommendations.
 
 ## Budget
 
-Represents a shared trip budget.
+Represents the trip budget input used by the Budget Engine.
 
 Initial backend fields:
 
 - `id`
 - `tripId`
-- `amount`
+- `amount` as budget per person
 - `currencyCode`
 - `warningThreshold`
 - `createdBy`
 - `createdAt`
 - `updatedAt`
+
+The current milestone does not require a schema migration. Total trip budget is a computed value:
+
+```text
+totalBudget = budgetPerPerson * activeMemberCount
+```
+
+The Budget Engine also supports an optional custom total budget override in its calculation API so a future migration can add that product behavior without changing SwiftUI.
+
+## Budget Read Models
+
+Budget screens consume computed read models, not raw expense rows.
+
+`TripBudgetSummary` contains:
+
+- `budgetPerPerson`
+- `activeMemberCount`
+- `totalBudget`
+- `totalSpent`
+- `remainingBudget`
+- `utilization`
+- `members`
+
+`MemberBudgetSummary` contains:
+
+- `memberId`
+- `displayName`
+- `budget`
+- `spent`
+- `remaining`
+- `utilization`
+
+Member spending is calculated from `expense_splits.amount`. Payers are intentionally ignored for budget consumption because budgets track who consumed the expense, not who paid for it.
 
 ## Receipt
 

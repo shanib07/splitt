@@ -77,28 +77,33 @@ final class SupabaseTripRepository: TripRepository {
             throw BackendError.invalidResponse
         }
 
-        let _: [TripMemberRow] = try await httpClient.send(
-            path: "rest/v1/trip_members",
-            method: "POST",
-            body: CreateTripMemberRow(
-                tripId: createdTrip.id,
-                userId: session.userID,
-                displayName: defaultDisplayName(for: session),
-                role: TripMemberRole.owner.rawValue,
-                invitedBy: nil,
-                joinedAt: Date()
-            ),
-            accessToken: session.accessToken,
-            headers: ["Prefer": "return=representation"]
-        )
-
-        if let initialBudget = input.initialBudget {
-            try await upsertBudget(
-                amount: initialBudget,
-                currencyCode: input.defaultCurrencyCode,
-                tripID: createdTrip.id,
-                session: session
+        do {
+            let _: EmptySupabaseResponse = try await httpClient.send(
+                path: "rest/v1/trip_members",
+                method: "POST",
+                body: CreateTripMemberRow(
+                    tripId: createdTrip.id,
+                    userId: session.userID,
+                    displayName: defaultDisplayName(for: session),
+                    role: TripMemberRole.owner.rawValue,
+                    invitedBy: nil,
+                    joinedAt: Date()
+                ),
+                accessToken: session.accessToken,
+                headers: ["Prefer": "return=minimal"]
             )
+
+            if let initialBudget = input.initialBudget {
+                try await upsertBudget(
+                    amount: initialBudget,
+                    currencyCode: input.defaultCurrencyCode,
+                    tripID: createdTrip.id,
+                    session: session
+                )
+            }
+        } catch {
+            try? await deleteTrip(id: createdTrip.id, session: session)
+            throw error
         }
 
         return try await fetchTrip(id: createdTrip.id, session: session)
@@ -546,14 +551,108 @@ final class SupabaseExpenseRepository: ExpenseRepository {
 }
 
 final class SupabaseBudgetRepository: BudgetRepository {
+    private let tripRepository: TripRepository
+    private let expenseRepository: ExpenseRepository
+
+    init(tripRepository: TripRepository, expenseRepository: ExpenseRepository) {
+        self.tripRepository = tripRepository
+        self.expenseRepository = expenseRepository
+    }
+
+    func fetchBudgetSummary(tripID: TripID, session: UserSession) async throws -> TripBudgetSummary {
+        async let trip = tripRepository.fetchTrip(id: tripID, session: session)
+        async let expenses = expenseRepository.listExpenses(tripID: tripID, session: session)
+        return try await BudgetEngine.summary(trip: trip, expenses: expenses)
+    }
+
     func realtimeDescriptor(for tripID: TripID) -> RealtimeChannelDescriptor {
         RealtimeChannelDescriptor(topic: "trip:\(tripID):budget", schema: "public", table: "budgets", filter: "trip_id=eq.\(tripID)")
+    }
+
+    func realtimeDescriptors(for tripID: TripID) -> [RealtimeChannelDescriptor] {
+        [
+            tripRepository.realtimeDescriptor(for: tripID),
+            RealtimeChannelDescriptor(topic: "trip:\(tripID):budget-members", schema: "public", table: "trip_members", filter: "trip_id=eq.\(tripID)"),
+            realtimeDescriptor(for: tripID),
+            expenseRepository.realtimeDescriptor(for: tripID),
+            expenseRepository.splitRealtimeDescriptor(for: tripID),
+            expenseRepository.payerRealtimeDescriptor(for: tripID)
+        ]
     }
 }
 
 final class SupabaseSettlementRepository: SettlementRepository {
+    private let httpClient: SupabaseHTTPClient
+    private let tripRepository: TripRepository
+    private let expenseRepository: ExpenseRepository
+
+    init(httpClient: SupabaseHTTPClient, tripRepository: TripRepository, expenseRepository: ExpenseRepository) {
+        self.httpClient = httpClient
+        self.tripRepository = tripRepository
+        self.expenseRepository = expenseRepository
+    }
+
+    func fetchSettlementSummary(tripID: TripID, session: UserSession) async throws -> TripSettlementSummary {
+        async let trip = tripRepository.fetchTrip(id: tripID, session: session)
+        async let expenses = expenseRepository.listExpenses(tripID: tripID, session: session)
+        async let settlements: [SettlementRow] = httpClient.send(
+            path: "rest/v1/settlements?select=*&trip_id=eq.\(tripID.uuidString)&order=created_at.desc",
+            method: "GET",
+            accessToken: session.accessToken
+        )
+
+        return try await SettlementEngine.summary(
+            trip: trip,
+            expenses: expenses,
+            settlements: settlements.map { try $0.toDomain() }
+        )
+    }
+
+    func markSettlementCompleted(
+        _ recommendation: SettlementRecommendation,
+        tripID: TripID,
+        session: UserSession
+    ) async throws -> Settlement {
+        guard recommendation.amount > 0 else {
+            throw BackendError.validation("Settlement amount must be greater than zero.")
+        }
+
+        let rows: [SettlementRow] = try await httpClient.send(
+            path: "rest/v1/settlements",
+            method: "POST",
+            body: CreateSettlementRow(
+                tripId: tripID,
+                fromMemberId: recommendation.fromMemberID,
+                toMemberId: recommendation.toMemberID,
+                amount: recommendation.amount,
+                currencyCode: recommendation.currencyCode,
+                status: SettlementStatus.completed.databaseValue,
+                createdBy: session.userID,
+                completedAt: Date()
+            ),
+            accessToken: session.accessToken,
+            headers: ["Prefer": "return=representation"]
+        )
+
+        guard let row = rows.first else {
+            throw BackendError.invalidResponse
+        }
+        return try row.toDomain()
+    }
+
     func realtimeDescriptor(for tripID: TripID) -> RealtimeChannelDescriptor {
         RealtimeChannelDescriptor(topic: "trip:\(tripID):settlements", schema: "public", table: "settlements", filter: "trip_id=eq.\(tripID)")
+    }
+
+    func realtimeDescriptors(for tripID: TripID) -> [RealtimeChannelDescriptor] {
+        [
+            tripRepository.realtimeDescriptor(for: tripID),
+            RealtimeChannelDescriptor(topic: "trip:\(tripID):settlement-members", schema: "public", table: "trip_members", filter: "trip_id=eq.\(tripID)"),
+            expenseRepository.realtimeDescriptor(for: tripID),
+            expenseRepository.splitRealtimeDescriptor(for: tripID),
+            expenseRepository.payerRealtimeDescriptor(for: tripID),
+            realtimeDescriptor(for: tripID)
+        ]
     }
 }
 
@@ -921,6 +1020,51 @@ private struct CreateReceiptPlaceholderRow: Encodable {
     let uploadedBy: UUID
 }
 
+private struct SettlementRow: Codable {
+    let id: UUID
+    let tripId: UUID
+    let fromMemberId: UUID
+    let toMemberId: UUID
+    let amount: Decimal
+    let currencyCode: String
+    let status: String
+    let createdBy: UUID
+    let completedAt: Date?
+    let createdAt: Date
+    let updatedAt: Date
+
+    func toDomain() throws -> Settlement {
+        guard let status = SettlementStatus(databaseValue: status) else {
+            throw BackendError.invalidResponse
+        }
+
+        return Settlement(
+            id: id,
+            tripID: tripId,
+            fromMemberID: fromMemberId,
+            toMemberID: toMemberId,
+            amount: amount,
+            currencyCode: currencyCode,
+            status: status,
+            createdBy: createdBy,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            completedAt: completedAt
+        )
+    }
+}
+
+private struct CreateSettlementRow: Encodable {
+    let tripId: UUID
+    let fromMemberId: UUID
+    let toMemberId: UUID
+    let amount: Decimal
+    let currencyCode: String
+    let status: String
+    let createdBy: UUID
+    let completedAt: Date
+}
+
 private enum DateOnly {
     private static let formatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -968,6 +1112,30 @@ private extension ExpenseSplitMethod {
             return "percentage"
         case .shares:
             return "shares"
+        }
+    }
+}
+
+private extension SettlementStatus {
+    init?(databaseValue: String) {
+        switch databaseValue {
+        case "suggested", "pending":
+            self = .pending
+        case "completed":
+            self = .completed
+        case "dismissed":
+            self = .pending
+        default:
+            return nil
+        }
+    }
+
+    var databaseValue: String {
+        switch self {
+        case .pending:
+            return "suggested"
+        case .completed:
+            return "completed"
         }
     }
 }

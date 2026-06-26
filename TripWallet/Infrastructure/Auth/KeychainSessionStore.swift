@@ -21,7 +21,12 @@ final class KeychainSessionStore: SessionStore {
             throw BackendError.invalidResponse
         }
 
-        return try JSONDecoder.supabase.decode(UserSession.self, from: data)
+        do {
+            return try JSONDecoder.supabase.decode(UserSession.self, from: data)
+        } catch {
+            try clearSession()
+            return nil
+        }
     }
 
     func saveSession(_ session: UserSession) throws {
