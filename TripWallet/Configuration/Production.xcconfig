@@ -1,0 +1,4 @@
+#include? "Production.local.xcconfig"
+
+SUPABASE_URL = $(TRIP_WALLET_SUPABASE_URL)
+SUPABASE_ANON_KEY = $(TRIP_WALLET_SUPABASE_ANON_KEY)

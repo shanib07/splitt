@@ -1,0 +1,527 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1A2B3C4D5E6F700000000011 /* TripWalletApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F700000000010 /* TripWalletApp.swift */; };
+		1A2B3C4D5E6F700000000013 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F700000000012 /* RootView.swift */; };
+		1A2B3C4D5E6F700000000015 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F700000000014 /* Assets.xcassets */; };
+		1A2B3C4D5E6F700000000017 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F700000000016 /* Preview Assets.xcassets */; };
+		1A2B3C4D5E6F700000000019 /* AppDependencies.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F700000000018 /* AppDependencies.swift */; };
+		1A2B3C4D5E6F700000000041 /* BackendModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F700000000040 /* BackendModels.swift */; };
+		1A2B3C4D5E6F700000000043 /* AuthenticationRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F700000000042 /* AuthenticationRepository.swift */; };
+		1A2B3C4D5E6F700000000045 /* BackendRepositories.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F700000000044 /* BackendRepositories.swift */; };
+		1A2B3C4D5E6F700000000047 /* BackendServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F700000000046 /* BackendServices.swift */; };
+		1A2B3C4D5E6F700000000049 /* SupabaseConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F700000000048 /* SupabaseConfiguration.swift */; };
+		1A2B3C4D5E6F70000000004B /* SupabaseHTTPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F70000000004A /* SupabaseHTTPClient.swift */; };
+		1A2B3C4D5E6F70000000004D /* SupabaseRealtimeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F70000000004C /* SupabaseRealtimeService.swift */; };
+		1A2B3C4D5E6F70000000004F /* SupabaseReceiptImageStorageService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F70000000004E /* SupabaseReceiptImageStorageService.swift */; };
+		1A2B3C4D5E6F700000000051 /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F700000000050 /* SessionStore.swift */; };
+		1A2B3C4D5E6F700000000053 /* KeychainSessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F700000000052 /* KeychainSessionStore.swift */; };
+		1A2B3C4D5E6F700000000055 /* SupabaseAuthenticationRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F700000000054 /* SupabaseAuthenticationRepository.swift */; };
+		1A2B3C4D5E6F700000000057 /* SupabaseBackendRepositories.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F700000000056 /* SupabaseBackendRepositories.swift */; };
+		1A2B3C4D5E6F700000000059 /* TripUseCases.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F700000000058 /* TripUseCases.swift */; };
+		1A2B3C4D5E6F70000000005B /* TripsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A2B3C4D5E6F70000000005A /* TripsView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		1A2B3C4D5E6F700000000002 /* TripWallet.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TripWallet.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1A2B3C4D5E6F700000000010 /* TripWalletApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripWalletApp.swift; sourceTree = "<group>"; };
+		1A2B3C4D5E6F700000000012 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		1A2B3C4D5E6F700000000014 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		1A2B3C4D5E6F700000000016 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
+		1A2B3C4D5E6F700000000018 /* AppDependencies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDependencies.swift; sourceTree = "<group>"; };
+		1A2B3C4D5E6F70000000001A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		1A2B3C4D5E6F700000000038 /* Development.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Development.xcconfig; sourceTree = "<group>"; };
+		1A2B3C4D5E6F700000000039 /* Production.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Production.xcconfig; sourceTree = "<group>"; };
+		1A2B3C4D5E6F700000000040 /* BackendModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendModels.swift; sourceTree = "<group>"; };
+		1A2B3C4D5E6F700000000042 /* AuthenticationRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthenticationRepository.swift; sourceTree = "<group>"; };
+		1A2B3C4D5E6F700000000044 /* BackendRepositories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendRepositories.swift; sourceTree = "<group>"; };
+		1A2B3C4D5E6F700000000046 /* BackendServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendServices.swift; sourceTree = "<group>"; };
+		1A2B3C4D5E6F700000000048 /* SupabaseConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseConfiguration.swift; sourceTree = "<group>"; };
+		1A2B3C4D5E6F70000000004A /* SupabaseHTTPClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseHTTPClient.swift; sourceTree = "<group>"; };
+		1A2B3C4D5E6F70000000004C /* SupabaseRealtimeService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseRealtimeService.swift; sourceTree = "<group>"; };
+		1A2B3C4D5E6F70000000004E /* SupabaseReceiptImageStorageService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseReceiptImageStorageService.swift; sourceTree = "<group>"; };
+		1A2B3C4D5E6F700000000050 /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
+		1A2B3C4D5E6F700000000052 /* KeychainSessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainSessionStore.swift; sourceTree = "<group>"; };
+		1A2B3C4D5E6F700000000054 /* SupabaseAuthenticationRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseAuthenticationRepository.swift; sourceTree = "<group>"; };
+		1A2B3C4D5E6F700000000056 /* SupabaseBackendRepositories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseBackendRepositories.swift; sourceTree = "<group>"; };
+		1A2B3C4D5E6F700000000058 /* TripUseCases.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripUseCases.swift; sourceTree = "<group>"; };
+		1A2B3C4D5E6F70000000005A /* TripsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripsView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		1A2B3C4D5E6F700000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		1A2B3C4D5E6F700000000003 = {
+			isa = PBXGroup;
+			children = (
+				1A2B3C4D5E6F700000000020 /* TripWallet */,
+				1A2B3C4D5E6F700000000030 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		1A2B3C4D5E6F700000000020 /* TripWallet */ = {
+			isa = PBXGroup;
+			children = (
+				1A2B3C4D5E6F700000000021 /* App */,
+				1A2B3C4D5E6F700000000032 /* Configuration */,
+				1A2B3C4D5E6F700000000033 /* Domain */,
+				1A2B3C4D5E6F70000000005C /* Application */,
+				1A2B3C4D5E6F700000000034 /* Infrastructure */,
+				1A2B3C4D5E6F70000000005E /* Features */,
+				1A2B3C4D5E6F700000000022 /* Resources */,
+			);
+			path = TripWallet;
+			sourceTree = "<group>";
+		};
+		1A2B3C4D5E6F700000000021 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				1A2B3C4D5E6F700000000010 /* TripWalletApp.swift */,
+				1A2B3C4D5E6F700000000012 /* RootView.swift */,
+				1A2B3C4D5E6F700000000018 /* AppDependencies.swift */,
+				1A2B3C4D5E6F70000000001A /* Info.plist */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		1A2B3C4D5E6F700000000022 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				1A2B3C4D5E6F700000000014 /* Assets.xcassets */,
+				1A2B3C4D5E6F700000000023 /* Preview Content */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		1A2B3C4D5E6F700000000023 /* Preview Content */ = {
+			isa = PBXGroup;
+			children = (
+				1A2B3C4D5E6F700000000016 /* Preview Assets.xcassets */,
+			);
+			path = "Preview Content";
+			sourceTree = "<group>";
+		};
+		1A2B3C4D5E6F700000000032 /* Configuration */ = {
+			isa = PBXGroup;
+			children = (
+				1A2B3C4D5E6F700000000038 /* Development.xcconfig */,
+				1A2B3C4D5E6F700000000039 /* Production.xcconfig */,
+			);
+			path = Configuration;
+			sourceTree = "<group>";
+		};
+		1A2B3C4D5E6F700000000033 /* Domain */ = {
+			isa = PBXGroup;
+			children = (
+				1A2B3C4D5E6F700000000035 /* Models */,
+				1A2B3C4D5E6F700000000036 /* Repositories */,
+				1A2B3C4D5E6F700000000037 /* Services */,
+			);
+			path = Domain;
+			sourceTree = "<group>";
+		};
+		1A2B3C4D5E6F700000000034 /* Infrastructure */ = {
+			isa = PBXGroup;
+			children = (
+				1A2B3C4D5E6F70000000003C /* Auth */,
+				1A2B3C4D5E6F70000000003D /* Repositories */,
+				1A2B3C4D5E6F70000000003E /* Supabase */,
+			);
+			path = Infrastructure;
+			sourceTree = "<group>";
+		};
+		1A2B3C4D5E6F700000000035 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				1A2B3C4D5E6F700000000040 /* BackendModels.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		1A2B3C4D5E6F700000000036 /* Repositories */ = {
+			isa = PBXGroup;
+			children = (
+				1A2B3C4D5E6F700000000042 /* AuthenticationRepository.swift */,
+				1A2B3C4D5E6F700000000044 /* BackendRepositories.swift */,
+			);
+			path = Repositories;
+			sourceTree = "<group>";
+		};
+		1A2B3C4D5E6F700000000037 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				1A2B3C4D5E6F700000000046 /* BackendServices.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		1A2B3C4D5E6F70000000003C /* Auth */ = {
+			isa = PBXGroup;
+			children = (
+				1A2B3C4D5E6F700000000050 /* SessionStore.swift */,
+				1A2B3C4D5E6F700000000052 /* KeychainSessionStore.swift */,
+			);
+			path = Auth;
+			sourceTree = "<group>";
+		};
+		1A2B3C4D5E6F70000000003D /* Repositories */ = {
+			isa = PBXGroup;
+			children = (
+				1A2B3C4D5E6F700000000054 /* SupabaseAuthenticationRepository.swift */,
+				1A2B3C4D5E6F700000000056 /* SupabaseBackendRepositories.swift */,
+			);
+			path = Repositories;
+			sourceTree = "<group>";
+		};
+		1A2B3C4D5E6F70000000003E /* Supabase */ = {
+			isa = PBXGroup;
+			children = (
+				1A2B3C4D5E6F700000000048 /* SupabaseConfiguration.swift */,
+				1A2B3C4D5E6F70000000004A /* SupabaseHTTPClient.swift */,
+				1A2B3C4D5E6F70000000004C /* SupabaseRealtimeService.swift */,
+				1A2B3C4D5E6F70000000004E /* SupabaseReceiptImageStorageService.swift */,
+			);
+			path = Supabase;
+			sourceTree = "<group>";
+		};
+		1A2B3C4D5E6F70000000005C /* Application */ = {
+			isa = PBXGroup;
+			children = (
+				1A2B3C4D5E6F70000000005D /* UseCases */,
+			);
+			path = Application;
+			sourceTree = "<group>";
+		};
+		1A2B3C4D5E6F70000000005D /* UseCases */ = {
+			isa = PBXGroup;
+			children = (
+				1A2B3C4D5E6F700000000058 /* TripUseCases.swift */,
+			);
+			path = UseCases;
+			sourceTree = "<group>";
+		};
+		1A2B3C4D5E6F70000000005E /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				1A2B3C4D5E6F70000000005A /* TripsView.swift */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		1A2B3C4D5E6F700000000030 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				1A2B3C4D5E6F700000000002 /* TripWallet.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		1A2B3C4D5E6F700000000001 /* TripWallet */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1A2B3C4D5E6F700000000200 /* Build configuration list for PBXNativeTarget "TripWallet" */;
+			buildPhases = (
+				1A2B3C4D5E6F700000000005 /* Sources */,
+				1A2B3C4D5E6F700000000004 /* Frameworks */,
+				1A2B3C4D5E6F700000000006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TripWallet;
+			productName = TripWallet;
+			productReference = 1A2B3C4D5E6F700000000002 /* TripWallet.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		1A2B3C4D5E6F700000000000 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					1A2B3C4D5E6F700000000001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = 1A2B3C4D5E6F700000000100 /* Build configuration list for PBXProject "TripWallet" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 1A2B3C4D5E6F700000000003;
+			productRefGroup = 1A2B3C4D5E6F700000000030 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				1A2B3C4D5E6F700000000001 /* TripWallet */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		1A2B3C4D5E6F700000000006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1A2B3C4D5E6F700000000015 /* Assets.xcassets in Resources */,
+				1A2B3C4D5E6F700000000017 /* Preview Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		1A2B3C4D5E6F700000000005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1A2B3C4D5E6F700000000011 /* TripWalletApp.swift in Sources */,
+				1A2B3C4D5E6F700000000013 /* RootView.swift in Sources */,
+				1A2B3C4D5E6F700000000019 /* AppDependencies.swift in Sources */,
+				1A2B3C4D5E6F700000000041 /* BackendModels.swift in Sources */,
+				1A2B3C4D5E6F700000000043 /* AuthenticationRepository.swift in Sources */,
+				1A2B3C4D5E6F700000000045 /* BackendRepositories.swift in Sources */,
+				1A2B3C4D5E6F700000000047 /* BackendServices.swift in Sources */,
+				1A2B3C4D5E6F700000000049 /* SupabaseConfiguration.swift in Sources */,
+				1A2B3C4D5E6F70000000004B /* SupabaseHTTPClient.swift in Sources */,
+				1A2B3C4D5E6F70000000004D /* SupabaseRealtimeService.swift in Sources */,
+				1A2B3C4D5E6F70000000004F /* SupabaseReceiptImageStorageService.swift in Sources */,
+				1A2B3C4D5E6F700000000051 /* SessionStore.swift in Sources */,
+				1A2B3C4D5E6F700000000053 /* KeychainSessionStore.swift in Sources */,
+				1A2B3C4D5E6F700000000055 /* SupabaseAuthenticationRepository.swift in Sources */,
+				1A2B3C4D5E6F700000000057 /* SupabaseBackendRepositories.swift in Sources */,
+				1A2B3C4D5E6F700000000059 /* TripUseCases.swift in Sources */,
+				1A2B3C4D5E6F70000000005B /* TripsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		1A2B3C4D5E6F700000000101 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		1A2B3C4D5E6F700000000102 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		1A2B3C4D5E6F700000000201 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 1A2B3C4D5E6F700000000038 /* Development.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_ASSET_PATHS = "\"TripWallet/Resources/Preview Content\"";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TripWallet/App/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tripwallet.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		1A2B3C4D5E6F700000000202 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 1A2B3C4D5E6F700000000039 /* Production.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_ASSET_PATHS = "\"TripWallet/Resources/Preview Content\"";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TripWallet/App/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tripwallet.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1A2B3C4D5E6F700000000100 /* Build configuration list for PBXProject "TripWallet" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1A2B3C4D5E6F700000000101 /* Debug */,
+				1A2B3C4D5E6F700000000102 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1A2B3C4D5E6F700000000200 /* Build configuration list for PBXNativeTarget "TripWallet" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1A2B3C4D5E6F700000000201 /* Debug */,
+				1A2B3C4D5E6F700000000202 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 1A2B3C4D5E6F700000000000 /* Project object */;
+}
